@@ -198,22 +198,11 @@ function syncWidth() {
 let resizeObserver = null
 const onPopState = () => setTimeout(syncWidth, 300)
 
-// 修复 Edge 浏览器窗口无法最小化 + 箭头按钮点击无效的问题：
-// Vue Router 在 visibilitychange 回调中调用 history.replaceState({...state}, "")，
-// Edge 将携带非空 state 的 replaceState 视为页面激活信号，导致最小化后立即复原。
-let _origReplaceState = null
-
 onMounted(() => {
   animated.value = false // 初始不动画，避免从 0 滑到 1
   updateIsMobile()
   window.addEventListener('resize', updateIsMobile)
   window.addEventListener('resize', syncWidth)
-
-  _origReplaceState = window.history.replaceState.bind(window.history)
-  window.history.replaceState = function (...args) {
-    if (document.visibilityState === 'hidden') return
-    _origReplaceState(...args)
-  }
   setTimeout(() => {
     syncWidth()
     nextTick(() => {
@@ -246,7 +235,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateIsMobile)
   window.removeEventListener('popstate', onPopState)
   if (resizeObserver) resizeObserver.disconnect()
-  if (_origReplaceState) window.history.replaceState = _origReplaceState
 })
 </script>
 

@@ -58,13 +58,42 @@
 -->
 
 <!-- 模块级代码：注册目录信息获取器（在模块导入时执行一次） -->
-<script>
+<script lang="ts">
 import { defineCatalogInfoGetter } from '@vuepress/plugin-catalog/client'
 import { h } from 'vue'
 
+/**
+ * 手动维护：目录名映射（优先级高于自动检测）
+ * key 为文件系统中目录的原始名称，value 为期望显示的名称
+ * 适用于需要中文化或特殊命名的目录
+ */
+const titleMap: Record<string, string> = {
+  // 例：'Routing-switching': '路由交换',
+  'Routing-switching': '路由交换',
+  'Security': '网络安全',
+  'Firewall': '防火墙'
+}
+
+/**
+ * 在构建时扫描所有 .md 文件路径，提取真实目录名（保留原始大小写）
+ * 构建 lowercase → 原始名称 的映射，用于还原 VuePress 小写化的路径片段
+ * 例：h3c → H3C，cas → CAS
+ */
+const dirNameMap: Record<string, string> = {}
+Object.keys((import.meta as any).glob(['../../**/*.md', '!../../.vuepress/**'])).forEach((filePath: string) => {
+  filePath.split('/').slice(2, -1).forEach(seg => {
+    dirNameMap[seg.toLowerCase()] = seg
+  })
+})
+
 defineCatalogInfoGetter((meta) => {
-  const createTime = meta.createTime
-  const updateTime = meta.updateTime
+  const rawTitle = meta.title as string | undefined
+  // 1. 通过 dirNameMap 将 URL 小写片段还原为文件系统原始大小写（如 h3c → H3C）
+  const autoTitle = (rawTitle && dirNameMap[rawTitle.toLowerCase()]) || rawTitle || ''
+  // 2. 手动 titleMap 优先（如 Routing-switching → 路由交换）
+  const title = titleMap[autoTitle] || autoTitle
+  const createTime = meta.createTime as string | undefined
+  const updateTime = meta.updateTime as string | undefined
 
   let finalTime = createTime
   if (updateTime && createTime) {
@@ -78,10 +107,10 @@ defineCatalogInfoGetter((meta) => {
   const formattedTime = finalTime ? finalTime.split(/\s|T/)[0].replace(/\//g, '-') : ''
 
   return {
-    title: meta.title,
-    order: meta.order,
+    title,
+    order: meta.order as number | undefined,
     content: () => h('span', { class: 'vp-catalog-title-wrapper' }, [
-      h('span', { class: 'vp-catalog-title-text' }, meta.title),
+      h('span', { class: 'vp-catalog-title-text' }, title),
       h('span', { class: 'vp-catalog-dotted-line' }),
       formattedTime ? h('span', { class: 'vp-catalog-create-time' }, formattedTime) : null,
     ]),
@@ -89,12 +118,12 @@ defineCatalogInfoGetter((meta) => {
 })
 </script>
 
-<script setup>
+<script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute } from 'vuepress/client'
 import { useSidebarControl } from 'vuepress-theme-plume/client'
 
-let mo = null
+let mo: MutationObserver | null = null
 
 onMounted(() => {
   // 为目录文件夹添加折叠图标和折叠/展开功能

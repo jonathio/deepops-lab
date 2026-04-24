@@ -50,7 +50,7 @@
         :href="post.path"
         class="update-item"
       >
-        <span class="update-title">{{ post.title }}</span>
+        <span class="update-title" :title="post.title">{{ post.title }}</span>
         <span class="update-date">{{ formatDate(post.createTime) }}</span>
         <span v-if="index < recentPosts.length - 1" class="update-divider">|</span>
       </a>
